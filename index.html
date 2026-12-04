@@ -41,10 +41,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .grp:not([open]){padding-bottom:4px}
 .grp summary{font:700 15px Montserrat,Inter,sans-serif;min-height:40px;display:flex;align-items:center}
 .grp .fields input,.grp .fields select{background:var(--panel)}
-.fields label.check{display:flex;align-items:center;gap:10px;align-self:end;min-height:44px;font-size:15px;color:var(--ink);cursor:pointer}
+.fields label[hidden]{display:none}.hlRow{margin-top:10px}
+.fields label.check{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:10px;align-self:end;min-height:44px;font-size:15px;color:var(--ink);cursor:pointer}
 .fields label.check input{width:22px;height:22px;margin:0;accent-color:var(--acc);cursor:pointer}
 .fontPick{padding:10px 14px;margin-top:12px}.fontPick b{font-size:15px}
-.fields label{font-size:13px;color:var(--mute);display:block}.fields label input,.fields label select{margin-top:4px}
+.fields label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;justify-content:space-between}.fields label input,.fields label select{margin-top:4px}
 .fields input[type=color]{height:42px;padding:3px}
 details summary{cursor:pointer;font-weight:600;min-height:32px}
 .bar{height:10px;border-radius:6px;background:var(--field);border:1px solid var(--line);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .1s}
@@ -67,14 +68,16 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 .edHead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:10px}.edHead b{font-family:Montserrat,Inter,sans-serif;margin-right:auto}
 .edHead button,.word button,.edActs button,.edBar button{min-height:40px;padding:0 12px;font-size:14px}
 .words{display:grid;gap:4px}
-.word{display:grid;grid-template-columns:64px minmax(0,1fr) auto auto;gap:8px;align-items:center}
+.word,.wordsHead{display:grid;grid-template-columns:64px minmax(0,1fr) 86px 92px 84px;gap:8px;align-items:center}
+.word .sz{font:600 15px Inter,system-ui,sans-serif;text-align:center;padding:9px 4px}.word .sz.set{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.wordsHead{font-size:12px;color:var(--mute)}.wordsHead span:nth-child(n+3){text-align:center}
 .word input{font:700 15px Montserrat,Inter,sans-serif;}
-.tog{min-width:84px;font-weight:700}
+.tog{min-width:0;font-weight:700}
 .cut{min-height:30px;padding:0 10px;font-size:13px;justify-self:center;border-style:dashed;background:none;color:var(--mute)}
 .cut:hover{color:var(--ink);border-color:var(--acc)}
 .edActs,.edBar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .danger{color:var(--red)!important}
-@media(max-width:600px){.word{grid-template-columns:minmax(0,1fr) auto auto}.word .time{display:none}}
+@media(max-width:600px){.word{grid-template-columns:64px minmax(0,1fr) minmax(0,1fr)}.word>input:not(.sz){grid-column:1/-1}.word .time,.wordsHead{display:none}}
 @media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.monitor{position:static;order:-1}.screen{max-height:60vh}}
 </style>
 </head>
@@ -108,8 +111,11 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
             <div class="fields" data-g="text"></div>
             <label class="drop fontPick" for="fontFile"><b>Use a font file (.ttf / .otf)</b><span id="fontName">Default: Montserrat Bold</span><input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2" hidden></label>
           </details>
-          <details class="grp" open><summary>Highlight colours</summary><div class="fields" data-g="colour"></div>
-            <p class="note">Main highlight is for words wrapped in *asterisks*; every other word uses the spoken highlight.</p></details>
+          <details class="grp" open><summary>Highlights and emphasis</summary>
+            <div class="fields" data-g="hlText"></div>
+            <div class="fields hlRow" data-g="hlSpoken"></div>
+            <div class="fields hlRow" data-g="hlMain"></div>
+            <p class="note">Main highlight is for words wrapped in *asterisks*; every other word uses the spoken highlight. Tick “Bigger when spoken” to make those words grow while they are spoken. If only spoken words are ticked, main highlight words grow too. A size set on one word in the line editor overrides both.</p></details>
           <details class="grp"><summary>Position and spacing</summary><div class="fields" data-g="place"></div></details>
           <details class="grp"><summary>Stroke and shadow</summary><div class="fields" data-g="fx"></div></details>
           <details class="grp"><summary>Line breaks</summary><div class="fields" data-g="lines"></div></details>
@@ -152,11 +158,13 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 <script>
 {
 const $ = id => document.getElementById(id);
-const DEF = {w:2160,h:3840,fps:60,size:70,active:70,caps:true,x:0,y:-283,stroke:6,shOp:100,shAng:135,shDist:3,shSize:6,shBlur:12,
-  white:'#ffffff',yellow:'#ffd400',red:'#ff2d2d',maxChars:20,maxWords:4,gap:22,frame:'full',rows:1,lh:115};
+const DEF = {w:2160,h:3840,fps:60,size:70,active:85,caps:true,x:0,y:-283,stroke:6,shOp:100,shAng:135,shDist:3,shSize:6,shBlur:12,
+  white:'#ffffff',yellow:'#ffd400',red:'#ff2d2d',maxChars:20,maxWords:4,gap:22,frame:'full',rows:1,lh:115,mainSize:100,emphSpoken:false,emphMain:false};
 const FIELDS = [
-  ['text','size','Font size','num'],['text','active','Size when spoken','num'],['text','rows','Lines','rows'],['text','lh','Line spacing (%)','num'],['text','caps','All caps','bool'],
-  ['colour','white','Text colour','color'],['colour','yellow','Spoken highlight','color'],['colour','red','Main highlight','color'],
+  ['text','size','Font size','num'],['text','rows','Lines','rows'],['text','lh','Line spacing (%)','num'],['text','caps','All caps','bool'],
+  ['hlText','white','Text colour','color'],
+  ['hlSpoken','yellow','Spoken highlight','color'],['hlSpoken','emphSpoken','Bigger when spoken','bool'],['hlSpoken','active','Size when spoken','num','emphSpoken'],
+  ['hlMain','red','Main highlight','color'],['hlMain','emphMain','Bigger when spoken','bool'],['hlMain','mainSize','Size when spoken','num','emphMain'],
   ['place','x','X offset','num'],['place','y','Y offset','num'],['place','gap','Word gap (px)','num'],
   ['fx','stroke','Stroke (px)','num'],['fx','shOp','Shadow opacity','num'],['fx','shAng','Shadow angle','num'],
   ['fx','shDist','Shadow distance','num'],['fx','shSize','Shadow size','num'],['fx','shBlur','Shadow blur','num'],
@@ -164,9 +172,17 @@ const FIELDS = [
   ['out','frame','Output frame','frame'],['out','w','Width','num'],['out','h','Height','num'],['out','fps','Frame rate','fps']];
 const FPS = [23.976,24,25,29.97,30,50,59.94,60];
 let S = {...DEF};
-try { Object.assign(S, JSON.parse(localStorage.getItem('capStyle') || '{}')); } catch (e) {}
+try {
+  const saved = JSON.parse(localStorage.getItem('capStyle') || '{}'); Object.assign(S, saved);
+  if (!('emphSpoken' in saved)) { S.emphSpoken = saved.active > 0 && saved.active !== (saved.size || DEF.size); if (!S.emphSpoken) S.active = DEF.active; }
+  if (!('emphMain' in saved)) { S.emphMain = saved.mainSize > 0; if (!(saved.mainSize > 0)) S.mainSize = DEF.mainSize; }
+} catch (e) {}
 let FAMILY = 'CaptionFont', WEIGHT = 700, LINES = [], DUR = 0, SRC = 'captions', CUES = 0, SEL = -1, HIST = [], EDITED = false;
 const disp = t => S.caps ? t.toUpperCase() : t;
+const baseSize = w => S.size;                     // every word rests at the normal size
+const emphSize = w => (w.red && S.emphMain ? S.mainSize : S.emphSpoken ? S.active : S.size); // from Highlights and emphasis
+const spokenSize = w => w.size || emphSize(w);    // a per-word size overrides the Emphasis settings
+const maxSize = w => Math.max(baseSize(w), spokenSize(w));
 const inkOn = hex => { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = n >> 8 & 255, b = n & 255; return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#16171a' : '#ffffff'; };
 
 const SAMPLE = `1
@@ -340,13 +356,13 @@ function renderEditor() {
   $('undo').disabled = !HIST.length; $('resetEdits').disabled = !EDITED;
   const l = LINES[SEL];
   if (!l) { ed.append(el('p', {className: 'note', textContent: 'Click a line above to edit its words, cut it in two, merge it or delete it.'})); return; }
-  const width = (() => { const c = mask.getContext('2d'); c.font = font(Math.max(S.size, S.active)); return Math.max(...splitRows(l.words).map(r => r.reduce((s, w) => s + c.measureText(disp(w.text)).width, 0) + S.gap * (r.length - 1))); })();
+  const width = (() => { const c = mask.getContext('2d'); return Math.max(...splitRows(l.words).map(r => r.reduce((s, w) => { c.font = font(maxSize(w)); return s + c.measureText(disp(w.text)).width; }, 0) + S.gap * (r.length - 1))); })();
   ed.append(el('div', {className: 'edHead'}, [
     el('b', {textContent: `Line ${SEL + 1} of ${LINES.length}`}), el('span', {className: 'time', textContent: `${fmt(l.start)} – ${fmt(l.end)}`}),
     el('button', {type: 'button', textContent: '‹ Prev', disabled: SEL <= 0, onclick: () => select(SEL - 1)}),
     el('button', {type: 'button', textContent: 'Next ›', disabled: SEL >= LINES.length - 1, onclick: () => select(SEL + 1)})]));
   if (width > S.w * 0.92) ed.append(el('p', {className: 'msg err', textContent: 'This caption is wider than the frame. Cut it in two or shorten a word.'}));
-  const list = el('div', {className: 'words'});
+  const list = el('div', {className: 'words'}, [el('div', {className: 'wordsHead'}, [el('span', {textContent: 'Time'}), el('span', {textContent: 'Word'}), el('span', {textContent: 'Size when spoken'}), el('span', {textContent: 'Colour'})])]);
   l.words.forEach((w, j) => {
     const inp = el('input', {value: w.text, ariaLabel: `Word ${j + 1}`, spellcheck: false}); if (S.caps) inp.style.textTransform = 'uppercase';
     inp.onchange = () => {
@@ -361,7 +377,12 @@ function renderEditor() {
     };
     const red = el('button', {type: 'button', className: 'tog', textContent: w.red ? 'Main' : 'Spoken', title: 'Switch between the spoken highlight and the main highlight', onclick: () => edit(() => { w.red = !w.red; })});
     const bg = w.red ? S.red : S.yellow; Object.assign(red.style, {background: bg, borderColor: bg, color: inkOn(bg)});
-    const row = el('div', {className: 'word'}, [el('span', {className: 'time', textContent: w.start >= 0 ? fmt(w.start) : '—'}), inp, red,
+    const sz = el('input', {type: 'number', min: 10, max: 1000, step: 1, value: w.size || '', placeholder: String(emphSize(w)), ariaLabel: `Size while word ${j + 1} is spoken`, title: 'Size of this word while it is spoken. Leave empty to follow the Emphasis settings.', className: 'sz' + (w.size ? ' set' : '')});
+    sz.onchange = () => {
+      const v = Math.round(+sz.value);
+      edit(() => { if (!sz.value || !v || v === emphSize(w)) delete w.size; else w.size = Math.min(1000, Math.max(10, v)); });
+    };
+    const row = el('div', {className: 'word'}, [el('span', {className: 'time', textContent: w.start >= 0 ? fmt(w.start) : '—'}), inp, sz, red,
       el('button', {type: 'button', textContent: 'Delete', title: 'Remove this word', onclick: () => removeWord(j)})]);
     list.append(row);
     if (j < l.words.length - 1) list.append(el('button', {type: 'button', className: 'cut', textContent: `✂ Cut line after “${disp(w.text)}”`, onclick: () => cutAfter(j)}));
@@ -393,7 +414,8 @@ function state(t) {
   const items = LINES[li].words.map(w => {
     const on = t >= w.start && t < w.lit;
     const step = on ? Math.min(g, Math.floor((t - w.start) * S.fps)) : -1;
-    return {w, on, step, size: on && S.active !== S.size ? Math.round(S.size + (S.active - S.size) * Math.min(1, (step + 1) / g)) : S.size};
+    const b = baseSize(w), a = spokenSize(w);
+    return {w, on, step, size: on && a !== b ? Math.round(b + (a - b) * Math.min(1, (step + 1) / g)) : b};
   });
   return {li, items};
 }
@@ -402,7 +424,7 @@ function draw(st) {
   if (big.width !== S.w || big.height !== S.h) { big.width = S.w; big.height = S.h; }
   const ctx = big.getContext('2d'); ctx.clearRect(0, 0, S.w, S.h);
   if (st.li < 0) return big;
-  const fs = Math.max(S.size, S.active), lh = fs * S.lh / 100;
+  const fs = Math.max(S.size, ...st.items.map(i => maxSize(i.w))), lh = fs * S.lh / 100;
   ctx.font = font(fs);
   const met = ctx.measureText('HgÁ'), asc = met.fontBoundingBoxAscent || fs * .97, desc = met.fontBoundingBoxDescent || fs * .25;
   const rows = splitRows(st.items.map(i => i.w)).map(r => r.length), nR = rows.length;
@@ -410,7 +432,7 @@ function draw(st) {
   const bandH = Math.ceil(asc + desc + (nR - 1) * lh + pad * 2), top = Math.round(cy - bandH / 2);
   const pos = []; let idx = 0; // centre x and baseline (inside the band) for every word
   rows.forEach((cnt, r) => {
-    const its = st.items.slice(idx, idx + cnt), slots = its.map(i => ctx.measureText(disp(i.w.text)).width);
+    const its = st.items.slice(idx, idx + cnt), slots = its.map(i => { ctx.font = font(i.size); return ctx.measureText(disp(i.w.text)).width; }); // laid out at the current size: even gaps, neighbours make room only while a word is enlarged
     let x = S.w / 2 + S.x - (slots.reduce((a, b) => a + b, 0) + S.gap * (cnt - 1)) / 2;
     const base = (cy - top) + (asc - desc) / 2 + (r - (nR - 1) / 2) * lh;
     slots.forEach(sw => { pos.push([x + sw / 2, base]); x += sw + S.gap; });
@@ -464,6 +486,8 @@ function buildFields() {
     return `<label>${label}<input data-k="${k}" type="${kind === 'color' ? 'color' : 'number'}" ${kind === 'num' ? 'step="any"' : ''}></label>`;
   };
   document.querySelectorAll('.fields[data-g]').forEach(box => { box.innerHTML = FIELDS.filter(f => f[0] === box.dataset.g).map(html).join(''); });
+  FIELDS.filter(f => f[4]).forEach(f => { const l = document.querySelector(`[data-k="${f[1]}"]`).closest('label'); l.dataset.if = f[4]; });
+  showIf();
   document.querySelectorAll('.fields [data-k]').forEach(el => {
     const k = el.dataset.k;
     if (el.type === 'checkbox') el.checked = !!S[k]; else el.value = S[k];
@@ -471,11 +495,13 @@ function buildFields() {
       const v = el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value; S[k] = typeof DEF[k] === 'boolean' ? v === '1' : typeof DEF[k] === 'number' ? (v === '' ? DEF[k] : +v) : v;
       if (k === 'w' || k === 'h') { S[k] = Math.max(16, Math.round(S[k])); }
       try { localStorage.setItem('capStyle', JSON.stringify(S)); } catch (e) {}
+      showIf();
       if (k === 'maxChars' || k === 'maxWords' || k === 'rows') { const had = EDITED; parse($('srtText').value); if (had) note('Line edits were reset because the line settings changed.'); }
       else refresh();
     };
   });
 }
+function showIf() { document.querySelectorAll('.fields label[data-if]').forEach(l => { l.hidden = !S[l.dataset.if]; }); }
 $('reset').onclick = () => { S = {...DEF}; try { localStorage.removeItem('capStyle'); } catch (e) {} buildFields(); refresh(); };
 const note = t => { $('msg').className = 'msg'; $('msg').textContent = t; };
 
@@ -534,7 +560,7 @@ async function toPng(c) { // own encoder: Sub filter + zlib compresses the trans
   return new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', z), chunk('IEND', new Uint8Array(0))], {type: 'image/png'});
 }
 function framer() { // full frame, or just the caption band
-  const strip = S.frame === 'strip', fs = Math.max(S.size, S.active);
+  const strip = S.frame === 'strip', fs = Math.max(S.size, ...LINES.flatMap(l => l.words.map(maxSize)));
   const sh = strip ? Math.ceil((fs * 1.6 + (S.rows === 2 ? fs * S.lh / 100 : 0) + 2 * (S.stroke + S.shSize + S.shBlur * 2 + S.shDist + 4)) / 2) * 2 : S.h;
   const sTop = Math.round(S.h / 2 + S.y - sh / 2), sc = document.createElement('canvas'); sc.width = S.w; sc.height = sh;
   const frame = st => { const b = draw(st); if (!strip) return b; const x = sc.getContext('2d'); x.clearRect(0, 0, S.w, sh); x.drawImage(b, 0, sTop, S.w, sh, 0, 0, S.w, sh); return sc; };
@@ -542,7 +568,7 @@ function framer() { // full frame, or just the caption band
 }
 const tick0 = () => new Promise(r => setTimeout(r));
 async function renderZip(onProgress) {
-  await document.fonts.load(font(S.size)); await document.fonts.load(font(S.active));
+  await document.fonts.load(font(S.size));
   const F = framer(), N = F.N, digits = Math.max(6, String(N).length), cache = new Map(), entries = [];
   for (let i = 0; i < N; i++) {
     const st = state(i / S.fps), k = keyOf(st);
@@ -555,7 +581,7 @@ async function renderZip(onProgress) {
   return {blob: zip(entries), frames: N, strip: F.strip, pos: F.pos, sh: F.sh, ext: 'zip'};
 }
 async function renderMov(onProgress) {
-  await document.fonts.load(font(S.size)); await document.fonts.load(font(S.active));
+  await document.fonts.load(font(S.size));
   const F = framer(), N = F.N, wr = new QtrleWriter(S.w, F.sh, S.fps); let last = null;
   for (let i = 0; i < N; i++) {
     const st = state(i / S.fps), k = keyOf(st);
@@ -572,6 +598,7 @@ function saveFile(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 window.__capTest = {renderZip, renderMov, loadText, setStyle: o => { Object.assign(S, o); refresh(); }, lines: () => LINES};
+window.__capTest.sizesAt = t => state(t).items.map(i => [i.w.text.toUpperCase(), i.size]);
 $('undo').onclick = undo;
 const srtTime = t => { const ms = Math.round(t * 1000), h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60;
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; };
