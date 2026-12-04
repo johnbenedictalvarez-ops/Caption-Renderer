@@ -15,6 +15,7 @@
    COLOUR and TYPE: charcoal bay, caption yellow #FFD400 as the single accent, red only for flagged words; Montserrat 800 titles, Inter body.
    LAYOUT: controls column left, monitor right; stacks to title, monitor, controls under 860px. */
 :root{color-scheme:light dark;--bg:light-dark(#f3f2ee,#141517);--panel:light-dark(#ffffff,#1d1f22);--ink:light-dark(#16171a,#ecebe6);--mute:light-dark(#5d6068,#9a9ca3);--line:light-dark(#dcdad3,#2d3035);--acc:#FFD400;--accInk:#16171a;--red:#FF2D2D;--field:light-dark(#f7f6f2,#16181b)}
+@supports not (color: light-dark(#000, #fff)){:root{color-scheme:light;--bg:#f3f2ee;--panel:#ffffff;--ink:#16171a;--mute:#5d6068;--line:#dcdad3;--acc:#FFD400;--accInk:#16171a;--red:#FF2D2D;--field:#f7f6f2}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -55,7 +56,12 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 .monitor{position:sticky;top:16px}
 .screen{position:relative;aspect-ratio:9/16;max-height:72vh;margin:0 auto;border-radius:18px;overflow:hidden;border:6px solid #0c0d0f;box-shadow:0 18px 40px -18px rgba(0,0,0,.55);
  background:#3a3d44 repeating-conic-gradient(#43464d 0 25%,#3a3d44 0 50%) 0 0/28px 28px}
-.screen canvas{position:absolute;inset:0;width:100%;height:100%}
+.screen canvas,.screen video{position:absolute;inset:0;width:100%;height:100%}.screen video{object-fit:contain;background:#000}
+.vidBar{display:flex;gap:10px;align-items:stretch;margin-top:12px}.vidPick{flex:1;padding:10px 14px}.vidPick b{font-size:15px}.vidPick span{font-size:13px}
+.tcell{display:flex;gap:6px;align-items:center}.tcell input{flex:1;min-width:0;font:600 13px ui-monospace,Menlo,Consolas,monospace;padding:8px 4px;text-align:center}
+.tcell button,.lineEnd button{min-height:36px;min-width:48px;padding:0 8px;font-size:13px;font-weight:700;flex:none}
+@keyframes flash{from{background:var(--acc);color:#16171a}}.flash{animation:flash 1.2s ease-out}@media(prefers-reduced-motion:reduce){.flash{animation:none}}
+.lineEnd{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:14px;color:var(--mute)}.lineEnd input{width:96px;font:600 13px ui-monospace,Menlo,Consolas,monospace;padding:8px 6px;text-align:center}
 .transport{display:flex;gap:10px;align-items:center;margin-top:12px}
 .transport input[type=range]{flex:1;accent-color:var(--acc);padding:0;border:0;background:none}
 .time{font:600 14px ui-monospace,Menlo,Consolas,monospace;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -70,7 +76,7 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 .edHead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:10px}.edHead b{font-family:Montserrat,Inter,sans-serif;margin-right:auto}
 .edHead button,.word button,.edActs button,.edBar button{min-height:40px;padding:0 12px;font-size:14px}
 .words{display:grid;gap:4px}
-.word,.wordsHead{display:grid;grid-template-columns:64px minmax(0,1fr) 86px 92px 84px;gap:8px;align-items:center}
+.word,.wordsHead{display:grid;grid-template-columns:148px minmax(0,1fr) 68px 80px 72px;gap:8px;align-items:center}
 .word .sz{font:600 15px Inter,system-ui,sans-serif;text-align:center;padding:9px 4px}.word .sz.set{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 .wordsHead{font-size:12px;color:var(--mute)}.wordsHead span:nth-child(n+3){text-align:center}
 .word input{font:700 15px Montserrat,Inter,sans-serif;}
@@ -79,7 +85,7 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 .cut:hover{color:var(--ink);border-color:var(--acc)}
 .edActs,.edBar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .danger{color:var(--red)!important}
-@media(max-width:600px){.word{grid-template-columns:64px minmax(0,1fr) minmax(0,1fr)}.word>input:not(.sz){grid-column:1/-1}.word .time,.wordsHead{display:none}}
+@media(max-width:600px){.word{grid-template-columns:repeat(3,minmax(0,1fr))}.word>input:not(.sz){grid-column:1/-1}.word>.tcell{grid-column:1/-1;order:-1}.wordsHead{display:none}}
 @media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.monitor{position:static;order:-1}.screen{max-height:60vh}}
 </style>
 </head>
@@ -137,11 +143,15 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
     </div>
 
     <div class="monitor card">
-      <div class="screen" id="screen"><canvas id="view" aria-label="Caption preview"></canvas></div>
+      <div class="screen" id="screen"><video id="vid" playsinline preload="auto" hidden></video><canvas id="view" aria-label="Caption preview"></canvas></div>
       <div class="transport">
         <button id="play" type="button" aria-label="Play">Play</button>
         <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Preview time">
         <span class="time" id="time">0:00.00</span>
+      </div>
+      <div class="vidBar">
+        <label class="drop vidPick" for="vidFile"><b>Check against your video</b><span id="vidName">Load the edit’s video to play it under the captions (MP4 works best). It stays on your computer.</span><input type="file" id="vidFile" accept="video/*" hidden></label>
+        <button type="button" id="vidOff" hidden>Remove video</button>
       </div>
       <div class="lines" id="lines"></div>
       <div class="editor" id="editor"></div>
@@ -179,7 +189,8 @@ try {
   if (!('emphSpoken' in saved)) { S.emphSpoken = saved.active > 0 && saved.active !== (saved.size || DEF.size); if (!S.emphSpoken) S.active = DEF.active; }
   if (!('emphMain' in saved)) { S.emphMain = saved.mainSize > 0; if (!(saved.mainSize > 0)) S.mainSize = DEF.mainSize; }
 } catch (e) {}
-let FAMILY = 'CaptionFont', WEIGHT = 700, LINES = [], DUR = 0, SRC = 'captions', CUES = 0, SEL = -1, HIST = [], EDITED = false;
+const DEFAULT_FAMILY = 'CaptionFont';
+let FAMILY = DEFAULT_FAMILY, WEIGHT = 700, LINES = [], DUR = 0, SRC = 'captions', CUES = 0, SEL = -1, HIST = [], EDITED = false;
 const disp = t => S.caps ? t.toUpperCase() : t;
 const baseSize = w => S.size;                     // every word rests at the normal size
 const emphSize = w => (w.red && S.emphMain ? S.mainSize : S.emphSpoken ? S.active : S.size); // from Highlights and emphasis
@@ -266,10 +277,12 @@ function plainWords(cs) {
   const phraseSrt = toksOf.filter(t => t.length > 1).length >= cs.length / 2; // most cues already hold a phrase: keep each cue as its own line
   const ws = [];
   cs.forEach((c, ci) => {
-    const toks = toksOf[ci], n = toks.length;
+    const toks = toksOf[ci], n = toks.length, wt = toks.map(([raw]) => raw.replace(/[^\p{L}\p{N}]/gu, '').length + 2), tot = wt.reduce((a, x) => a + x, 0);
+    let acc = 0;
     toks.forEach(([raw, red], i) => {
-      const text = clean(raw); if (!text) return;
-      ws.push({text, red, brk: /[.?!]$/.test(raw), comma: /,$/.test(raw), start: c.a + (c.b - c.a) * i / n, end: c.a + (c.b - c.a) * (i + 1) / n});
+      const text = clean(raw); if (!text) { acc += wt[i]; return; }
+      ws.push({text, red, brk: /[.?!]$/.test(raw), comma: /,$/.test(raw), start: c.a + (c.b - c.a) * acc / tot, end: c.a + (c.b - c.a) * (acc + wt[i]) / tot}); // longer words get more of the cue's time
+      acc += wt[i];
     });
     if (phraseSrt && ws.length) ws[ws.length - 1].brk = true;
   });
@@ -314,6 +327,7 @@ function karaoke(cs) { // cues that repeat the whole line with one word in a <fo
     const words = toks.map(t => t.replace(/\u0000/g, '')), key = words.map(t => t.replace(/\*/g, '')).join(' ');
     if (!prev || key !== prev.key || idx <= prev.idx) { prev = {key, idx: -1, words: words.map(t => ({text: clean(t), red: false, start: -1, lit: -1}))}; raw.push(prev); }
     Object.assign(prev.words[idx], {start: c.a, lit: c.b, red: /^\*.+\*$/.test(words[idx])}); prev.idx = idx;
+    const fsz = (m[0].match(/size=["']?(\d+)/i) || [])[1]; if (fsz) prev.words[idx].size = +fsz;
   }
   return raw.map(l => {
     const words = l.words.filter(w => w.text), lit = words.filter(w => w.start >= 0);
@@ -321,14 +335,16 @@ function karaoke(cs) { // cues that repeat the whole line with one word in a <fo
   }).filter(Boolean);
 }
 function isKaraoke(cs) { // "spoken word in a colour tag" SRTs: the tag holds one word and the rest of the line sits outside it
-  let tagged = 0, fit = 0;
+  let tagged = 0, fit = 0, ours = 0;
   for (const c of cs) {
     const m = c.body.match(/<font[^>]*>([\s\S]*?)<\/font>/i); if (!m) continue; tagged++;
     const inner = m[1].replace(/<[^>]+>/g, '').trim().split(/\s+/).filter(Boolean);
     const outside = c.body.replace(m[0], ' ').replace(/<[^>]+>/g, '').trim();
     if (inner.length === 1 && outside) fit++;
+    if (inner.length === 1 && /color=#?FFE600FF/i.test(m[0])) ours++;
   }
-  return tagged > 0 && fit >= tagged / 2; // otherwise colour tags are just styling: strip them and read the SRT normally
+  if (tagged && tagged === cs.length && ours === tagged) return true; // this page's own edited-SRT format
+  return tagged > 0 && fit > 0 && (fit >= tagged / 2 || tagged === cs.length); // otherwise colour tags are just styling: strip them and read the SRT normally
 }
 function parse(text) {
   const cs = cues(text); CUES = cs.length;
@@ -337,9 +353,12 @@ function parse(text) {
   refresh();
 }
 function refresh() {
+  const selObj = LINES[SEL];
   LINES = LINES.filter(l => l.words.length);
   LINES.forEach(fixLine);
   LINES.sort((a, b) => a.start - b.start);
+  if (selObj && LINES.includes(selObj)) SEL = LINES.indexOf(selObj);
+  $('screen').style.aspectRatio = `${S.w} / ${S.h}`;
   DUR = LINES.length ? Math.max(...LINES.map(l => l.end)) : 0;
   const words = LINES.reduce((s, l) => s + l.words.length, 0), reds = LINES.reduce((s, l) => s + l.words.filter(w => w.red).length, 0);
   $('stats').innerHTML = CUES
@@ -355,8 +374,10 @@ function refresh() {
   if (SEL >= LINES.length) SEL = LINES.length - 1;
   $('render').disabled = $('renderZip').disabled = !LINES.length;
   $('clearSrt').disabled = !LINES.length && !$('srtText').value.trim();
+  $('saveSrt').disabled = $('copySrt').disabled = !LINES.length;
+  saveSession();
   renderEditor();
-  lastKey = ''; seek(LINES[SEL] && !playing ? LINES[SEL].start + 0.001 : Math.min(T, DUR));
+  lastKey = ''; seek(KEEP_T !== null ? KEEP_T : LINES[SEL] && !playing ? LINES[SEL].start + 0.001 : Math.min(T, span()));
 }
 function fixLine(l) { // line runs from its first lit word to its last word's end
   const lit = l.words.filter(w => w.start >= 0);
@@ -370,6 +391,7 @@ function edit(fn) { HIST.push(JSON.stringify(LINES)); if (HIST.length > 100) HIS
 function undo() { if (!HIST.length) return; LINES = JSON.parse(HIST.pop()); EDITED = HIST.length > 0; refresh(); }
 const el = (tag, props = {}, kids = []) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 function renderEditor() {
+  setTimeout(() => { FLASH = null; });
   const ed = $('editor'); ed.textContent = '';
   $('undo').disabled = !HIST.length; $('resetEdits').disabled = !EDITED;
   const l = LINES[SEL];
@@ -400,15 +422,57 @@ function renderEditor() {
       const v = Math.round(+sz.value);
       edit(() => { if (!sz.value || !v || v === emphSize(w)) delete w.size; else w.size = Math.min(1000, Math.max(10, v)); });
     };
-    const row = el('div', {className: 'word'}, [el('span', {className: 'time', textContent: w.start >= 0 ? fmt(w.start) : '—'}), inp, sz, red,
+    let tcell;
+    if (w.start >= 0) {
+      const tin = el('input', {className: FLASH === w ? 'flash' : '', value: fmt(w.start), ariaLabel: `Start time of word ${j + 1}`, title: 'When this word starts. Type a time like 0:04.85 or 4.85.', spellcheck: false});
+      tin.onchange = () => { const v = parseTime(tin.value); if (isNaN(v)) { tin.value = fmt(w.start); note('Type a time like 0:04.85 or 4.85.'); } else setStart(j, v); };
+      tcell = el('div', {className: 'tcell'}, [tin, el('button', {type: 'button', textContent: 'Now', title: 'Start this word at the current preview time', onclick: () => setStart(j, T)})]);
+    } else tcell = el('span', {className: 'time', textContent: '—'});
+    const row = el('div', {className: 'word'}, [tcell, inp, sz, red,
       el('button', {type: 'button', textContent: 'Delete', title: 'Remove this word', onclick: () => removeWord(j)})]);
     list.append(row);
     if (j < l.words.length - 1) list.append(el('button', {type: 'button', className: 'cut', textContent: `✂ Cut line after “${disp(w.text)}”`, onclick: () => cutAfter(j)}));
   });
+  const last = [...l.words].reverse().find(w => w.start >= 0);
+  if (last) {
+    const ein = el('input', {className: FLASH === 'end' ? 'flash' : '', value: fmt(last.lit), ariaLabel: 'Line end time', spellcheck: false});
+    ein.onchange = () => { const v = parseTime(ein.value); if (isNaN(v)) { ein.value = fmt(last.lit); note('Type a time like 0:04.85 or 4.85.'); } else setEnd(v); };
+    list.append(el('div', {className: 'lineEnd'}, [el('span', {textContent: 'Line ends at'}), ein,
+      el('button', {type: 'button', textContent: 'Now', title: 'End this line at the current preview time', onclick: () => setEnd(T)})]));
+  }
   ed.append(list, el('div', {className: 'edActs'}, [
     el('button', {type: 'button', textContent: 'Merge with previous', disabled: SEL <= 0, onclick: () => merge(SEL - 1)}),
     el('button', {type: 'button', textContent: 'Merge with next', disabled: SEL >= LINES.length - 1, onclick: () => merge(SEL)}),
     el('button', {type: 'button', className: 'danger', textContent: 'Delete line', onclick: () => edit(() => { LINES.splice(SEL, 1); })})]));
+}
+function parseTime(v) { // 1:02.35, 0:01:02.35, 62.35 or 62,35
+  const parts = String(v).trim().replace(',', '.').split(':').map(Number);
+  if (!parts.length || parts.some(n => isNaN(n) || n < 0) || parts.length > 3 || parts.slice(1).some(n => n >= 60)) return NaN;
+  return parts.reduce((a, n) => a * 60 + n, 0);
+}
+let KEEP_T = null, FLASH = null; // FLASH: the word whose time just changed // a timing edit keeps the playhead where it is
+const keepTime = fn => { KEEP_T = T; try { fn(); } finally { KEEP_T = null; } };
+function setStart(j, t) {
+  const ws = LINES[SEL].words, w = ws[j], f = 1 / S.fps, lit = ws.filter(x => x.start >= 0), pos = lit.indexOf(w);
+  const v = Math.max(0, Math.round(t * 1000) / 1000);
+  const joined = lit.map((x, k) => k < lit.length - 1 && Math.abs(x.lit - lit[k + 1].start) < 0.002); // word ends where the next begins
+  let pushed = 0;
+  keepTime(() => edit(() => {
+    w.start = v;
+    for (let k = pos + 1; k < lit.length; k++) if (lit[k].start < lit[k - 1].start + f) { lit[k].start = lit[k - 1].start + f; pushed++; }
+    for (let k = pos - 1; k >= 0; k--) if (lit[k].start > lit[k + 1].start - f) { lit[k].start = Math.max(0, lit[k + 1].start - f); pushed++; }
+    lit.forEach((x, k) => {
+      if (k < lit.length - 1) { if (joined[k] || x.lit > lit[k + 1].start || x.lit <= x.start) x.lit = lit[k + 1].start; }
+      else x.lit = Math.max(x.lit, x.start + f);
+    });
+    FLASH = w;
+  }));
+  if (pushed) note(`${pushed} other word${pushed > 1 ? 's were' : ' was'} moved too, to keep the words in order.`);
+}
+function setEnd(t) {
+  const last = [...LINES[SEL].words].reverse().find(w => w.start >= 0); if (!last) return;
+  const v = Math.max(last.start + 1 / S.fps, t);
+  keepTime(() => edit(() => { last.lit = v; FLASH = 'end'; }));
 }
 function removeWord(j) {
   edit(() => {
@@ -428,7 +492,8 @@ const fmt = t => { const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, 
 const big = document.createElement('canvas'), mask = document.createElement('canvas');
 const font = sz => `${WEIGHT} ${sz}px "${FAMILY}"`;
 function state(t) {
-  const li = LINES.findIndex(l => l.start <= t && t < l.end); if (li < 0) return {li, items: []};
+  let li = -1; for (let k = LINES.length - 1; k >= 0; k--) if (LINES[k].start <= t && t < LINES[k].end) { li = k; break; } // newest line wins when lines overlap
+  if (li < 0) return {li, items: []};
   const g = Math.max(1, Math.round(S.fps * 4 / 60)); // growth over ~4 frames at 60 fps
   const items = LINES[li].words.map(w => {
     const on = t >= w.start && t < w.lit;
@@ -484,15 +549,44 @@ function paint(force) {
   if (view.width !== W || view.height !== H) { view.width = W; view.height = H; force = true; }
   const st = state(T), k = keyOf(st) + S.w + 'x' + S.h;
   if (k !== lastKey || force) { lastKey = k; const c = view.getContext('2d'); c.clearRect(0, 0, W, H); c.drawImage(draw(st), 0, 0, W, H); }
-  $('time').textContent = fmt(T); $('scrub').value = DUR ? Math.round(T / DUR * 1000) : 0;
+  const sc = $('scrub'), mx = Math.max(1000, Math.round(span() * S.fps)); if (+sc.max !== mx) sc.max = mx; // one step = one frame
+  $('time').textContent = fmt(T); sc.value = span() ? Math.round(T / span() * mx) : 0;
   const li = st.li; document.querySelectorAll('#lines button').forEach(b => b.classList.toggle('on', +b.dataset.i === li));
 }
-function seek(t) { T = Math.max(0, Math.min(DUR, t)); paint(); }
-function tick(now) { if (!playing) return; T = (now - t0) / 1000; if (T >= DUR) { T = DUR; pause(); } paint(); if (playing) requestAnimationFrame(tick); }
-function play() { if (!DUR) return; if (T >= DUR) T = 0; playing = true; t0 = performance.now() - T * 1000; $('play').textContent = 'Pause'; requestAnimationFrame(tick); }
-function pause() { playing = false; $('play').textContent = 'Play'; }
+const vid = $('vid'); let vidURL = null;
+const hasVid = () => !vid.hidden && vid.readyState >= 1 && isFinite(vid.duration);
+const span = () => Math.max(DUR, hasVid() ? vid.duration : 0); // the scrubber covers captions and video
+function seek(t) { T = Math.max(0, Math.min(span(), t)); if (hasVid() && Math.abs(vid.currentTime - T) > 0.005) vid.currentTime = T; paint(); }
+function tick(now) {
+  if (!playing) return;
+  if (hasVid()) { T = vid.currentTime; if (vid.ended) pause(); }
+  else { T = (now - t0) / 1000; if (T >= span()) { T = span(); pause(); } }
+  paint(); if (playing) requestAnimationFrame(tick);
+}
+function play() {
+  if (!span()) return; if (T >= span() - 0.01) T = 0;
+  playing = true; $('play').textContent = 'Pause';
+  if (hasVid()) { vid.currentTime = T; vid.play().catch(() => pause()); } else t0 = performance.now() - T * 1000;
+  requestAnimationFrame(tick);
+}
+function pause() { playing = false; $('play').textContent = 'Play'; if (hasVid() && !vid.paused) vid.pause(); }
 $('play').onclick = () => playing ? pause() : play();
-$('scrub').oninput = e => { pause(); seek(e.target.value / 1000 * DUR); };
+document.addEventListener('keydown', e => {
+  const tg = e.target, typing = tg.isContentEditable || /^(TEXTAREA|SELECT)$/.test(tg.tagName) || (tg.tagName === 'INPUT' && !/^(range|checkbox|color|file)$/.test(tg.type));
+  if (typing || e.ctrlKey || e.metaKey || e.altKey || !(DUR || hasVid())) return;
+  if (e.code === 'Space') { e.preventDefault(); if (tg.blur && tg !== document.body) tg.blur(); playing ? pause() : play(); }
+  else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); pause(); seek(T + (e.code === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 1 : 1 / S.fps)); }
+});
+$('scrub').oninput = e => { pause(); seek(e.target.value / e.target.max * span()); };
+function removeVideo() { pause(); vid.removeAttribute('src'); vid.load(); vid.hidden = true; $('vidOff').hidden = true; if (vidURL) URL.revokeObjectURL(vidURL); vidURL = null; seek(T); }
+$('vidFile').onchange = e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  pause(); if (vidURL) URL.revokeObjectURL(vidURL);
+  vidURL = URL.createObjectURL(f); vid.src = vidURL; vid.hidden = false; $('vidName').textContent = `Loading ${f.name}…`;
+  vid.onloadedmetadata = () => { $('vidName').textContent = `${f.name} · ${fmt(vid.duration)}`; $('vidOff').hidden = false; seek(T); };
+  vid.onerror = () => { removeVideo(); $('vidName').textContent = 'This browser can’t play that video. Export an MP4 (H.264) preview from Premiere and try again.'; };
+};
+$('vidOff').onclick = () => { removeVideo(); $('vidName').textContent = 'Load the edit’s video to play it under the captions (MP4 works best). It stays on your computer.'; };
 new ResizeObserver(() => paint(true)).observe($('screen'));
 
 /* ---------- style fields ---------- */
@@ -521,10 +615,24 @@ function buildFields() {
   });
 }
 function showIf() { document.querySelectorAll('.fields label[data-if]').forEach(l => { l.hidden = !S[l.dataset.if]; }); }
-$('reset').onclick = () => { S = {...DEF}; try { localStorage.removeItem('capStyle'); } catch (e) {} buildFields(); refresh(); };
+$('reset').onclick = () => { S = {...DEF}; try { localStorage.removeItem('capStyle'); } catch (e) {} fontDB('readwrite', st => st.delete('font')); FAMILY = DEFAULT_FAMILY; WEIGHT = 700; $('fontName').textContent = 'Default: Montserrat Bold'; buildFields(); refresh(); };
 const note = t => { $('msg').className = 'msg'; $('msg').textContent = t; };
 
 /* ---------- inputs ---------- */
+function saveSession() { // the SRT, its name and every line edit, kept in this browser
+  if (!RESTORED) return;
+  try { if (SRC === 'captions' && !EDITED) localStorage.removeItem('capSession'); else localStorage.setItem('capSession', JSON.stringify({src: SRC, text: $('srtText').value, lines: LINES, edited: EDITED, cues: CUES, hist: HIST.slice(-30)})); } catch (e) {}
+}
+let RESTORED = false;
+function restoreSession() {
+  try {
+    const ss = JSON.parse(localStorage.getItem('capSession') || 'null');
+    if (!ss || !Array.isArray(ss.lines)) return false;
+    $('srtText').value = ss.text || ''; SRC = ss.src || 'captions'; CUES = ss.cues || 0; LINES = ss.lines; EDITED = !!ss.edited; HIST = Array.isArray(ss.hist) ? ss.hist : []; SEL = -1;
+    $('srcNote').textContent = `Restored ${SRC} from your last visit, with your edits. Clear captions to start over.`;
+    refresh(); return true;
+  } catch (e) { return false; }
+}
 function loadText(text, name) { $('srtText').value = text; SRC = name; $('srcNote').textContent = name === 'captions' ? 'Sample captions loaded so you can see how it works.' : `Loaded ${name}. Edits here update the preview.`; pause(); T = 0; parse(text); }
 async function readFile(f) { if (f) loadText(await f.text(), f.name.replace(/\.[^.]+$/, '')); $('srtFile').value = ''; } // reset so the same file can be picked again
 let clearArm = 0;
@@ -537,6 +645,7 @@ function clearCaptions() {
   }
   clearTimeout(clearArm); clearArm = 0; btn.textContent = 'Clear captions'; btn.classList.remove('confirm');
   $('srtText').value = ''; $('srtFile').value = ''; SRC = 'captions'; pause(); T = 0;
+  try { localStorage.removeItem('capSession'); } catch (e) {}
   parse('');
   $('srcNote').textContent = 'No captions loaded.';
   $('stats').innerHTML = '<span>No captions loaded. Drop an SRT above to start.</span>';
@@ -549,11 +658,25 @@ const drop = $('drop');
 ['dragenter', 'dragover'].forEach(n => drop.addEventListener(n, e => { e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave', 'drop'].forEach(n => drop.addEventListener(n, e => { e.preventDefault(); drop.classList.remove('over'); }));
 drop.addEventListener('drop', e => readFile(e.dataTransfer.files[0]));
+const fontDB = (mode, fn) => new Promise(res => { // the chosen font file is kept in this browser (IndexedDB)
+  try {
+    const rq = indexedDB.open('captionRenderer', 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+    rq.onsuccess = () => { try { const tx = rq.result.transaction('kv', mode), r = fn(tx.objectStore('kv')); tx.oncomplete = () => res(r && r.result); tx.onerror = () => res(null); } catch (e) { res(null); } };
+    rq.onerror = () => res(null);
+  } catch (e) { res(null); }
+});
+let fontSeq = 0;
+async function useFont(buf, name) {
+  const fam = 'CaptionUserFont' + (++fontSeq), ff = new FontFace(fam, buf); await ff.load(); document.fonts.add(ff);
+  FAMILY = fam; WEIGHT = 400; $('fontName').textContent = 'Using ' + name; lastKey = ''; refresh();
+}
 $('fontFile').onchange = async e => {
-  const f = e.target.files[0]; if (!f) return;
-  try { const ff = new FontFace('CaptionUserFont', await f.arrayBuffer()); await ff.load(); document.fonts.add(ff); FAMILY = 'CaptionUserFont'; WEIGHT = 400; $('fontName').textContent = 'Using ' + f.name; lastKey = ''; paint(true); }
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const buf = await f.arrayBuffer(); await useFont(buf.slice(0), f.name); fontDB('readwrite', st => st.put({buf, name: f.name}, 'font')); }
   catch (err) { $('fontName').textContent = 'Could not read that font file.'; }
 };
+fontDB('readonly', st => st.get('font')).then(v => { if (v && v.buf) useFont(v.buf, v.name).catch(() => {}); });
 
 /* ---------- zip (stored) + render ---------- */
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -601,7 +724,8 @@ function framer() { // full frame, or just the caption band
   const frame = st => { const b = draw(st); if (!strip) return b; const x = sc.getContext('2d'); x.clearRect(0, 0, S.w, sh); x.drawImage(b, 0, sTop, S.w, sh, 0, 0, S.w, sh); return sc; };
   return {frame, strip, sh, pos: [S.w / 2, sTop + sh / 2], N: Math.max(1, Math.ceil(DUR * S.fps - 1e-6))};
 }
-const tick0 = () => new Promise(r => setTimeout(r));
+const yq = [], ych = new MessageChannel(); ych.port1.onmessage = () => { const r = yq.shift(); if (r) r(); };
+const tick0 = () => new Promise(r => { yq.push(r); ych.port2.postMessage(0); });
 async function renderZip(onProgress) {
   await document.fonts.load(font(S.size));
   const F = framer(), N = F.N, digits = Math.max(6, String(N).length), cache = new Map(), entries = [];
@@ -641,7 +765,7 @@ function editedSrt() { // one cue per spoken word; the whole line is written out
   const out = []; let n = 0;
   for (const l of LINES) l.words.forEach((w, j) => {
     if (w.start < 0) return;
-    const body = l.words.map((v, k) => k === j ? `<font color=#FFE600FF>${v.red ? '*' + v.text + '*' : v.text}</font>` : v.text).join(' ');
+    const body = l.words.map((v, k) => k === j ? `<font color=#FFE600FF${v.size ? ' size=' + v.size : ''}>${v.red ? '*' + v.text + '*' : v.text}</font>` : v.text).join(' ');
     out.push(`${++n}\n${srtTime(w.start)} --> ${srtTime(Math.max(w.lit, w.start + 0.001))}\n${body}\n`);
   });
   return out.join('\n');
@@ -656,7 +780,8 @@ async function run(kind) {
   if (busy || !LINES.length) return;
   busy = true; const msg = $('msg'); $('render').disabled = $('renderZip').disabled = true; msg.className = 'msg'; pause();
   try {
-    const r = await (kind === 'mov' ? renderMov : renderZip)(p => { $('prog').style.width = (p * 100).toFixed(1) + '%'; msg.textContent = `Rendering… ${Math.round(p * 100)}%`; });
+    const heavy = DUR > 600 && S.frame !== 'strip' ? ' Long video: this can take a while and use a lot of memory. “Caption strip only” (Output) is much lighter.' : '';
+    const r = await (kind === 'mov' ? renderMov : renderZip)(p => { $('prog').style.width = (p * 100).toFixed(1) + '%'; msg.textContent = `Rendering… ${Math.round(p * 100)}%` + heavy; });
     const mb = (r.blob.size / 1048576).toFixed(1);
     const name = `${SRC}-captions-${r.strip ? 'strip' : S.w + 'x' + S.h}-${S.fps}fps.${r.ext}`;
     saveFile(r.blob, name);
@@ -671,7 +796,8 @@ $('render').onclick = () => run('mov');
 $('renderZip').onclick = () => run('zip');
 
 buildFields();
-loadText(SAMPLE, 'captions');
+if (!restoreSession()) loadText(SAMPLE, 'captions');
+RESTORED = true; saveSession();
 document.fonts.load(font(S.size)).then(() => { lastKey = ''; paint(true); });
 }
 </script>
