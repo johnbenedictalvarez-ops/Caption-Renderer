@@ -34,6 +34,8 @@ textarea{min-height:120px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;r
 button{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer}
 button.go{background:var(--acc);color:var(--accInk);border-color:var(--acc);font-size:16px;width:100%}
 button:disabled{opacity:.5;cursor:not-allowed}
+.capBar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}.capBar .stats{flex:1 1 220px}
+.clear{min-height:40px;padding:0 14px;font-size:14px;color:var(--red)}.clear.confirm{background:var(--red);border-color:var(--red);color:#fff}
 .stats{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute)}.stats b{color:var(--ink);font-variant-numeric:tabular-nums}
 .fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin-top:6px}
 .groups{display:grid;gap:8px}
@@ -93,14 +95,14 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
         <label class="drop" id="drop" for="srtFile">
           <b>Drop an .srt file or click to choose</b>
           <span>One word per cue works best. *Asterisks* mark main-highlight words.</span>
-          <input type="file" id="srtFile" accept=".srt,.txt" hidden>
+          <input type="file" id="srtFile" accept=".srt,.vtt,.txt" hidden>
         </label>
         <details>
           <summary>Or paste / edit the SRT text</summary>
           <textarea id="srtText" spellcheck="false" aria-label="SRT text"></textarea>
           <p class="note" id="srcNote">Sample captions loaded so you can see how it works.</p>
         </details>
-        <div class="stats" id="stats"></div>
+        <div class="capBar"><div class="stats" id="stats"></div><button type="button" id="clearSrt" class="clear">Clear captions</button></div>
       </section>
 
       <section class="card">
@@ -231,14 +233,16 @@ in.
 `;
 
 /* ---------- parsing ---------- */
-const ts = s => { const m = s.trim().replace('.', ',').match(/(\d+):(\d+):(\d+)[,](\d+)/); return m ? +m[1]*3600 + +m[2]*60 + +m[3] + +m[4]/1000 : NaN; };
+const ts = s => { // SRT 00:00:01,500 and WebVTT 00:01.500 / 00:00:01.500
+  const m = s.trim().match(/^(?:(\d+):)?(\d{1,2}):(\d{2})[,.](\d{1,3})/);
+  return m ? (+m[1] || 0) * 3600 + +m[2] * 60 + +m[3] + +m[4].padEnd(3, '0') / 1000 : NaN; };
 function cues(text) {
   return text.replace(/\r/g, '').trim().split(/\n\s*\n/).map(b => {
     const ls = b.split('\n').map(l => l.trim()).filter(Boolean);
     const i = ls.findIndex(l => l.includes('-->')); if (i < 0) return null;
     const [a, c] = ls[i].split('-->'); const A = ts(a), B = ts(c);
-    return isNaN(A) || isNaN(B) ? null : {a: A, b: B, body: ls.slice(i + 1).join(' ')};
-  }).filter(Boolean);
+    return isNaN(A) || isNaN(B) ? null : {a: A, b: Math.max(B, A + 1 / S.fps), body: ls.slice(i + 1).join(' ')}; // a zero-length cue still gets one frame
+  }).filter(Boolean).sort((x, y) => x.a - y.a); // out-of-order cues are put in time order
 }
 function clean(w) { // drop . and , unless between two digits; drop stray *
   let o = '';
@@ -258,14 +262,17 @@ function redTokens(body) { // *...* pairs within a cue; an unpaired * is dropped
   return out;
 }
 function plainWords(cs) {
+  const toksOf = cs.map(c => redTokens(c.body.replace(/<[^>]+>/g, '')));
+  const phraseSrt = toksOf.filter(t => t.length > 1).length >= cs.length / 2; // most cues already hold a phrase: keep each cue as its own line
   const ws = [];
-  for (const c of cs) {
-    const toks = redTokens(c.body.replace(/<[^>]+>/g, '')), n = toks.length;
+  cs.forEach((c, ci) => {
+    const toks = toksOf[ci], n = toks.length;
     toks.forEach(([raw, red], i) => {
       const text = clean(raw); if (!text) return;
       ws.push({text, red, brk: /[.?!]$/.test(raw), comma: /,$/.test(raw), start: c.a + (c.b - c.a) * i / n, end: c.a + (c.b - c.a) * (i + 1) / n});
     });
-  }
+    if (phraseSrt && ws.length) ws[ws.length - 1].brk = true;
+  });
   return ws;
 }
 function splitRows(ws) { // double line: keep short captions on one row, else split into two rows as evenly as possible
@@ -313,9 +320,19 @@ function karaoke(cs) { // cues that repeat the whole line with one word in a <fo
     return lit.length ? {words, start: Math.min(...lit.map(w => w.start)), end: Math.max(...lit.map(w => w.lit))} : null;
   }).filter(Boolean);
 }
+function isKaraoke(cs) { // "spoken word in a colour tag" SRTs: the tag holds one word and the rest of the line sits outside it
+  let tagged = 0, fit = 0;
+  for (const c of cs) {
+    const m = c.body.match(/<font[^>]*>([\s\S]*?)<\/font>/i); if (!m) continue; tagged++;
+    const inner = m[1].replace(/<[^>]+>/g, '').trim().split(/\s+/).filter(Boolean);
+    const outside = c.body.replace(m[0], ' ').replace(/<[^>]+>/g, '').trim();
+    if (inner.length === 1 && outside) fit++;
+  }
+  return tagged > 0 && fit >= tagged / 2; // otherwise colour tags are just styling: strip them and read the SRT normally
+}
 function parse(text) {
   const cs = cues(text); CUES = cs.length;
-  LINES = /<font/i.test(text) ? karaoke(cs) : groupPlain(plainWords(cs));
+  LINES = isKaraoke(cs) ? karaoke(cs) : groupPlain(plainWords(cs));
   SEL = -1; HIST = []; EDITED = false;
   refresh();
 }
@@ -337,6 +354,7 @@ function refresh() {
   });
   if (SEL >= LINES.length) SEL = LINES.length - 1;
   $('render').disabled = $('renderZip').disabled = !LINES.length;
+  $('clearSrt').disabled = !LINES.length && !$('srtText').value.trim();
   renderEditor();
   lastKey = ''; seek(LINES[SEL] && !playing ? LINES[SEL].start + 0.001 : Math.min(T, DUR));
 }
@@ -403,7 +421,8 @@ function removeWord(j) {
 function cutAfter(j) { edit(() => { const l = LINES[SEL]; LINES.splice(SEL + 1, 0, {words: l.words.splice(j + 1)}); }); }
 function merge(i) { edit(() => { const a = LINES[i], b = LINES[i + 1]; a.words.push(...b.words); LINES.splice(i + 1, 1); SEL = i; }); }
 
-const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; };
+const fmt = t => { const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = (t % 60).toFixed(2).padStart(5, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`; };
 
 /* ---------- drawing ---------- */
 const big = document.createElement('canvas'), mask = document.createElement('canvas');
@@ -507,8 +526,24 @@ const note = t => { $('msg').className = 'msg'; $('msg').textContent = t; };
 
 /* ---------- inputs ---------- */
 function loadText(text, name) { $('srtText').value = text; SRC = name; $('srcNote').textContent = name === 'captions' ? 'Sample captions loaded so you can see how it works.' : `Loaded ${name}. Edits here update the preview.`; pause(); T = 0; parse(text); }
-async function readFile(f) { if (f) loadText(await f.text(), f.name.replace(/\.[^.]+$/, '')); }
+async function readFile(f) { if (f) loadText(await f.text(), f.name.replace(/\.[^.]+$/, '')); $('srtFile').value = ''; } // reset so the same file can be picked again
+let clearArm = 0;
+function clearCaptions() {
+  const btn = $('clearSrt');
+  if (EDITED && !clearArm) { // one extra click when line edits would be lost
+    btn.textContent = 'Click again: edits will be lost'; btn.classList.add('confirm');
+    clearArm = setTimeout(() => { clearArm = 0; btn.textContent = 'Clear captions'; btn.classList.remove('confirm'); }, 4000);
+    return;
+  }
+  clearTimeout(clearArm); clearArm = 0; btn.textContent = 'Clear captions'; btn.classList.remove('confirm');
+  $('srtText').value = ''; $('srtFile').value = ''; SRC = 'captions'; pause(); T = 0;
+  parse('');
+  $('srcNote').textContent = 'No captions loaded.';
+  $('stats').innerHTML = '<span>No captions loaded. Drop an SRT above to start.</span>';
+  $('prog').style.width = '0'; $('msg').className = 'msg'; $('msg').textContent = '';
+}
 $('srtFile').onchange = e => readFile(e.target.files[0]);
+$('clearSrt').onclick = clearCaptions;
 $('srtText').oninput = e => parse(e.target.value);
 const drop = $('drop');
 ['dragenter', 'dragover'].forEach(n => drop.addEventListener(n, e => { e.preventDefault(); drop.classList.add('over'); }));
