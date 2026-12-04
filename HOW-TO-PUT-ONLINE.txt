@@ -1,0 +1,47 @@
+CAPTION RENDERER - HOW TO PUT IT ONLINE (free, about 10 minutes, once)
+=====================================================================
+
+This folder is a complete website. Put it on a free host and you get a link
+that you and your editors open in Chrome or Edge to make caption .mov files.
+Nothing is uploaded anywhere when you use it: the video is made inside the
+browser on your own computer.
+
+OPTION A - GITHUB PAGES (recommended)
+  1. Make a free account at https://github.com and sign in.
+  2. Top right "+" > New repository.
+       Name: captions (any name works)
+       Visibility: Public (free GitHub Pages needs a public repository)
+       Click "Create repository".
+  3. On the new repository page click "uploading an existing file".
+     Drag EVERYTHING from this folder into the browser window:
+       index.html, mov-encoder.js and the fonts folder (with the font inside).
+     Click "Commit changes".
+  4. Go to Settings > Pages.
+       Source: Deploy from a branch
+       Branch: main, folder: / (root) > Save.
+  5. Wait 1-2 minutes and refresh that page. It shows your link, like
+       https://YOUR-NAME.github.io/captions/
+     Open it, bookmark it, send it to your editors.
+
+  Updating later: open the repository, "Add file" > "Upload files", drag in the
+  new files (they replace the old ones), "Commit changes". The site updates in
+  a minute or two.
+
+OPTION B - NETLIFY DROP
+  1. Go to https://app.netlify.com/drop and sign up / sign in (free).
+  2. Drag this whole folder onto the page. You get a link right away.
+  3. To update later, open the site in Netlify > Deploys and drag the folder again.
+
+USING IT
+  - Drop in the SRT, check the preview, fix lines if needed, click "Download .mov".
+  - Drag the .mov into Premiere and put it on a track above the footage at
+    00:00:00:00. Width, height and frame rate in "Output size and frame rate"
+    must match your sequence (default 2160 x 3840, 60 fps).
+  - Style settings are remembered per browser. Line edits are not saved: download
+    the .mov (or "Download edited SRT") before closing the tab.
+  - Use a desktop computer with Chrome or Edge. Very long videos need more memory;
+    if a render fails, choose "Caption strip only" under Output.
+  - Mac editors: if the .mov shows a black background in Premiere, use the
+    "PNG sequence (.zip) instead" button.
+
+Font: Montserrat Bold, included under the SIL Open Font License (fonts/OFL.txt).
